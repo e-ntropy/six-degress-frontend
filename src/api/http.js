@@ -21,7 +21,7 @@ const FALLBACK_MESSAGES = {
 }
 
 function resolveMessage(result, status) {
-  if (result?.message) {
+  if (typeof result?.message === 'string' && result.message && result.code === status) {
     return result.message
   }
   if (!status) {
@@ -51,7 +51,7 @@ function createClient(withAuth) {
   client.interceptors.response.use(
     (response) => {
       const result = response.data
-      if (result && result.code === 200) {
+      if (response.status === 200 && result?.code === 200) {
         return result
       }
       return Promise.reject({
