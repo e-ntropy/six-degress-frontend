@@ -7,7 +7,11 @@ Six Degrees 后端的独立 Vue 3 前端项目，使用 Vite 构建，通过 RES
 - 路由：Vue Router 4
 - 状态管理：Pinia
 - HTTP 客户端：Axios（统一响应拦截与 JWT 请求头）
-- Node.js：建议 20.19+（本机已验证 v24.19.0）
+- 开发环境使用 Node.js 24，版本文件为 `.nvmrc`
+
+## 协作开发
+
+两个仓库均使用 `dev/entropy`。首次运行可直接按[后端快速开始](https://github.com/e-ntropy/SixDegress/tree/dev/entropy#协作开发快速开始)克隆两个仓库并启动 MySQL 和后端。已启动后端的同事只需在当前目录执行下方开发命令。
 
 ## 功能
 
@@ -31,18 +35,26 @@ Six Degrees 后端的独立 Vue 3 前端项目，使用 Vite 构建，通过 RES
 
 ## 开发
 
-先启动后端服务（`http://localhost:8080`），然后在本目录执行：
+在前端仓库根目录执行以下命令。Windows PowerShell 如限制脚本执行可使用 `npm.cmd`。
 
-```powershell
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-开发服务器地址为 `http://localhost:5173`，`/api` 与 `/uploads`（头像等上传文件）请求由 Vite 代理到后端，无需后端配置 CORS。
+打开 [注册页面](http://127.0.0.1:5173/register) 创建本地账号。开发服务器会将 `/api` 和 `/uploads` 代理到 `http://127.0.0.1:8080`。默认端口可直接使用。
 
-后端没有默认账号，首次使用请先打开 `http://localhost:5173/register` 注册，再在 `http://localhost:5173/login` 登录。
+调整端口时复制 `.env.example` 为 `.env.local` 并重启 Vite。若后端 `SERVER_PORT=18080`，设置 `DEV_PROXY_TARGET=http://127.0.0.1:18080`，末尾不加 `/api`。通过 `DEV_PORT` 设置本地前端端口。保留 `VITE_API_BASE_URL=/api` 可让播放器、下载和应用接口使用同一代理。独立头像服务可设置 `VITE_FILE_BASE_URL`。
 
-如需让头像等文件直接指向独立文件服务器，可在环境中设置 `VITE_FILE_BASE_URL`（例如 `http://localhost:8080`）；留空时使用相对路径，由 Vite 或 Nginx 代理 `/uploads`。
+`VITE_*` 变量会暴露给浏览器。数据库密码和签名密钥只放在后端。每位开发者保留自己的 `.env.local`，协作时只更新模板。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm test` | 运行 Node 单元测试 |
+| `npm run build` | 生成生产构建 |
+| `npm run smoke` | 另开终端，通过本地 Vite 验证注册、登录、资料、上传、检索、分段下载和删除 |
+
+联调检查会创建随机账号、个人资料和私有测试文件，结束时删除文件并保留账号、资料和删除快照。仅在个人开发库运行。数据库初始化、升级和排错见[团队开发指南](https://github.com/e-ntropy/SixDegress/blob/dev/entropy/docs/development.md)。
 
 ## 路由
 
