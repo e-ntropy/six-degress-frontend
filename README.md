@@ -7,9 +7,17 @@ Six Degrees 后端的独立 Vue 3 前端项目，使用 Vite 构建，通过 RES
 - 路由：Vue Router 4
 - 状态管理：Pinia
 - HTTP 客户端：Axios（统一响应拦截与 JWT 请求头）
-- Node.js：建议 20.19+（本机已验证 v24.19.0）
+- 开发环境使用 Node.js 24，版本文件为 `.nvmrc`
+
+## 协作开发
+
+两个仓库均使用 `dev/entropy`。首次运行可直接按[后端快速开始](https://github.com/e-ntropy/SixDegress/tree/dev/entropy#协作开发快速开始)克隆两个仓库并启动 MySQL 和后端。已启动后端的同事只需在当前目录执行下方开发命令。
 
 ## 功能
+
+- 文件中心（`/files`）支持上传、可见文件搜索、我的文件、编辑、删除、在线播放和下载。默认仅自己可见、价格为零。单文件最大 200 MB，传输进度与后台上传状态分别显示。
+- 可按名称、描述、所有者 ID、价格和权限筛选，自己的文件可进一步按上传状态筛选。仅所有者可删除，只有已完成的文件可编辑。可见付费视频可播放，付费下载由后端检查所有权或购买权限。本期没有购买操作。
+- `src/api/files.js` 封装元数据与上传接口，`src/api/fileMedia.js` 通过登录态申请短期链接。`FilePlayer.vue` 使用原生控件，续期时保留进度。下载走浏览器原生附件机制，无需在内存聚合整个文件。运行 `node --test` 执行账号与文件工具测试。
 
 - 注册：`userId` + `password`，前端校验两次密码一致及字段规则
 - 登录：`userId` + `password`，JWT 保存在 `localStorage` 的 `six-degrees-token-v2`
@@ -27,18 +35,26 @@ Six Degrees 后端的独立 Vue 3 前端项目，使用 Vite 构建，通过 RES
 
 ## 开发
 
-先启动后端服务（`http://localhost:8080`），然后在本目录执行：
+在前端仓库根目录执行以下命令。Windows PowerShell 如限制脚本执行可使用 `npm.cmd`。
 
-```powershell
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-开发服务器地址为 `http://localhost:5173`，`/api` 与 `/uploads`（头像等上传文件）请求由 Vite 代理到后端，无需后端配置 CORS。
+打开 [注册页面](http://127.0.0.1:5173/register) 创建本地账号。开发服务器会将 `/api` 和 `/uploads` 代理到 `http://127.0.0.1:8080`。默认端口可直接使用。
 
-后端没有默认账号，首次使用请先打开 `http://localhost:5173/register` 注册，再在 `http://localhost:5173/login` 登录。
+调整端口时复制 `.env.example` 为 `.env.local` 并重启 Vite。若后端 `SERVER_PORT=18080`，设置 `DEV_PROXY_TARGET=http://127.0.0.1:18080`，末尾不加 `/api`。通过 `DEV_PORT` 设置本地前端端口。保留 `VITE_API_BASE_URL=/api` 可让播放器、下载和应用接口使用同一代理。独立头像服务可设置 `VITE_FILE_BASE_URL`。
 
-如需让头像等文件直接指向独立文件服务器，可在环境中设置 `VITE_FILE_BASE_URL`（例如 `http://localhost:8080`）；留空时使用相对路径，由 Vite 或 Nginx 代理 `/uploads`。
+`VITE_*` 变量会暴露给浏览器。数据库密码和签名密钥只放在后端。每位开发者保留自己的 `.env.local`，协作时只更新模板。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm test` | 运行 Node 单元测试 |
+| `npm run build` | 生成生产构建 |
+| `npm run smoke` | 另开终端，通过本地 Vite 验证注册、登录、资料、上传、检索、分段下载和删除 |
+
+联调检查会创建随机账号、个人资料和私有测试文件，结束时删除文件并保留账号、资料和删除快照。仅在个人开发库运行。数据库初始化、升级和排错见[团队开发指南](https://github.com/e-ntropy/SixDegress/blob/dev/entropy/docs/development.md)。
 
 ## 路由
 
@@ -46,6 +62,7 @@ npm run dev
 | --- | --- | --- |
 | `/login` | 登录 | 公开页面，已登录访问会跳转 `/profile` |
 | `/register` | 注册 | 公开页面，已登录访问会跳转 `/profile` |
+| `/files` | 文件中心 | 需登录，可在个人中心进入 |
 | `/profile` | 个人中心 | 需要登录，未登录访问会跳转 `/login` |
 | `/` | 重定向 | 重定向到 `/profile` |
 
@@ -62,7 +79,18 @@ location / {
     try_files $uri $uri/ /index.html;
 }
 
+location ~ ^/api/file/(play|download)/ {
+    access_log off;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_set_header Range $http_range;
+    proxy_pass http://127.0.0.1:8080;
+}
+
 location /api/ {
+    client_max_body_size 220m;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
     proxy_pass http://127.0.0.1:8080;
 }
 
@@ -70,6 +98,8 @@ location /uploads/ {
     proxy_pass http://127.0.0.1:8080;
 }
 ```
+
+播放器和下载链接沿用 VITE_API_BASE_URL。生产代理需转发 Range，避免记录带票据的 URL。仅头像使用 `/uploads` 公共目录。请保留 DELETE 请求的 JSON 请求体，不要将后端私有文件目录映射为静态资源。
 
 ## 目录结构
 

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "node --test",
+    "smoke": "node scripts/smoke.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },

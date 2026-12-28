@@ -1,11 +1,11 @@
 import { defineStore } from 'pinia'
-import { LEGACY_TOKEN_KEY, TOKEN_KEY } from '@/api/http'
+import { session } from '@/api/http'
 import { getMe, loginRequest } from '@/api/auth'
 import { getUserInfo, editUserInfo, editUserProfile } from '@/api/userInfo'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    token: localStorage.getItem(TOKEN_KEY) || '',
+    token: session.token,
     user: null,
     profile: null
   }),
@@ -17,11 +17,10 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     async login(credentials) {
       const result = await loginRequest(credentials)
-      this.token = result.data.token
+      session.save(result.data.token)
+      this.token = session.token
       this.user = result.data.user
       this.profile = null
-      localStorage.setItem(TOKEN_KEY, this.token)
-      localStorage.removeItem(LEGACY_TOKEN_KEY)
     },
 
     async loadMe() {
@@ -62,11 +61,10 @@ export const useAuthStore = defineStore('auth', {
     },
 
     logout() {
+      session.clearIfCurrent(this.token)
       this.token = ''
       this.user = null
       this.profile = null
-      localStorage.removeItem(TOKEN_KEY)
-      localStorage.removeItem(LEGACY_TOKEN_KEY)
     }
   }
 })

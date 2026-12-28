@@ -1,12 +1,7 @@
 import axios from 'axios'
+import { createSession } from '@/utils/session'
 
-export const TOKEN_KEY = 'six-degrees-token-v2'
-export const LEGACY_TOKEN_KEY = 'six-degrees-token'
-
-// 旧版本的 Token 可能对应已不存在的旧用户，启动时直接清理
-if (typeof localStorage !== 'undefined') {
-  localStorage.removeItem(LEGACY_TOKEN_KEY)
-}
+export const session = createSession(localStorage)
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -21,7 +16,7 @@ const FALLBACK_MESSAGES = {
 }
 
 function resolveMessage(result, status) {
-  if (result?.message) {
+  if (typeof result?.message === 'string' && result.message && result.code === status) {
     return result.message
   }
   if (!status) {
@@ -39,7 +34,11 @@ function createClient(withAuth) {
 
   if (withAuth) {
     client.interceptors.request.use((config) => {
-      const token = localStorage.getItem(TOKEN_KEY)
+      if (session.changed()) {
+        window.location.reload()
+        return Promise.reject(new axios.CanceledError('登录账号已变更'))
+      }
+      const token = session.token
       if (token) {
         config.headers = config.headers ?? {}
         config.headers.Authorization = `Bearer ${token}`
@@ -51,7 +50,7 @@ function createClient(withAuth) {
   client.interceptors.response.use(
     (response) => {
       const result = response.data
-      if (result && result.code === 200) {
+      if (response.status === 200 && result?.code === 200) {
         return result
       }
       return Promise.reject({
@@ -65,9 +64,9 @@ function createClient(withAuth) {
       const response = error.response
       const result = response?.data
 
-      if (withAuth && response?.status === 401) {
-        localStorage.removeItem(TOKEN_KEY)
-        localStorage.removeItem(LEGACY_TOKEN_KEY)
+      const sent = error.config?.headers?.Authorization
+      if (withAuth && response?.status === 401 && sent === 'Bearer ' + session.token &&
+          session.clearIfCurrent(session.token)) {
         if (!PUBLIC_PATHS.includes(window.location.pathname)) {
           const current = encodeURIComponent(window.location.pathname + window.location.search)
           window.location.href = `/login?redirect=${current}`

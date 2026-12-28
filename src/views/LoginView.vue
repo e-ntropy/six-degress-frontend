@@ -49,7 +49,7 @@
 import { reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { resolveErrorMessage, toFieldErrors } from '@/utils/errors'
+import { focusFirstError, resolveErrorMessage, toFieldErrors } from '@/utils/errors'
 
 const route = useRoute()
 const router = useRouter()
@@ -78,10 +78,16 @@ function resolveRedirect() {
   return '/profile'
 }
 
-async function submit() {
+async function submit({ currentTarget }) {
+  if (loading.value) return
   error.value = ''
   fieldErrors.value = {}
   notice.value = ''
+  if (!form.userId || !form.password.trim()) {
+    if (!form.userId) fieldErrors.value.userId = '请输入用户 ID'
+    if (!form.password.trim()) fieldErrors.value.password = '请输入密码'
+    return focusFirstError(currentTarget, fieldErrors.value)
+  }
   loading.value = true
 
   try {
@@ -93,111 +99,10 @@ async function submit() {
     await router.replace(resolveRedirect())
   } catch (e) {
     fieldErrors.value = toFieldErrors(e?.data)
-    error.value = resolveErrorMessage(e, '登录失败，请稍后重试')
+    error.value = e.status === 401 ? '用户 ID 或密码错误' : resolveErrorMessage(e, '登录失败，请稍后重试')
+    focusFirstError(currentTarget, fieldErrors.value)
   } finally {
     loading.value = false
   }
 }
 </script>
-
-<style scoped>
-.login-page {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: linear-gradient(135deg, #eef2ff, #f8fafc);
-}
-
-.login-card {
-  width: 100%;
-  max-width: 380px;
-  padding: 32px;
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.12);
-}
-
-.login-card h1 {
-  margin: 0 0 8px;
-  font-size: 26px;
-}
-
-.subtitle {
-  margin: 0 0 24px;
-  color: #667085;
-}
-
-.notice {
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #ecfdf3;
-  color: #027a48;
-  font-size: 14px;
-}
-
-.login-card label {
-  display: block;
-  margin-top: 16px;
-  font-weight: 600;
-}
-
-.login-card input {
-  display: block;
-  width: 100%;
-  height: 42px;
-  margin-top: 8px;
-  padding: 0 12px;
-  border: 1px solid #d0d5dd;
-  border-radius: 10px;
-  box-sizing: border-box;
-}
-
-.login-card button {
-  width: 100%;
-  height: 44px;
-  margin-top: 22px;
-  border: 0;
-  border-radius: 10px;
-  background: #4f7cff;
-  color: #fff;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.login-card button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.field-error {
-  display: block;
-  margin-top: 6px;
-  color: #d92d20;
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.error {
-  margin: 14px 0 0;
-  color: #d92d20;
-}
-
-.switch {
-  margin: 18px 0 0;
-  text-align: center;
-  color: #667085;
-  font-size: 14px;
-}
-
-.switch a {
-  color: #315be0;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.switch a:hover {
-  text-decoration: underline;
-}
-</style>
