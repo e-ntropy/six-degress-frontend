@@ -2,6 +2,7 @@
   <main class="profile-page">
     <header>
       <h1>个人中心</h1>
+      <RouterLink class="files-link" to="/files">文件中心</RouterLink>
       <button class="text-button" :disabled="uploading" @click="logout">退出登录</button>
     </header>
 
@@ -148,6 +149,8 @@ function logout() {
 header, .actions, .identity, footer { display: flex; align-items: center; gap: 14px; }
 header, footer { justify-content: space-between; }
 header { margin-bottom: 20px; }
+.files-link { margin-left: auto; color: #3156bd; font-size: 15px; font-weight: 600; text-decoration: none; }
+.files-link:hover { text-decoration: underline; }
 h1, h2 { margin: 0; font-size: 24px; overflow-wrap: anywhere; }
 .card, .state {
   overflow: hidden;

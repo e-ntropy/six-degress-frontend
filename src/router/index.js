@@ -17,6 +17,11 @@ const router = createRouter({
       meta: { public: true }
     },
     {
+      path: '/files',
+      name: 'files',
+      component: () => import('@/views/FilesView.vue')
+    },
+    {
       path: '/profile',
       name: 'profile',
       component: () => import('@/views/ProfileView.vue')

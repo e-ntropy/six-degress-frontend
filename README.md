@@ -11,6 +11,10 @@ Six Degrees 后端的独立 Vue 3 前端项目，使用 Vite 构建，通过 RES
 
 ## 功能
 
+- 文件中心（`/files`）支持上传、可见文件搜索、我的文件、编辑和删除。默认仅自己可见、价格为零。单文件最大 200 MB，传输进度与后台上传状态分别显示。
+- 可按名称、描述、所有者 ID、价格和权限筛选，自己的文件可进一步按上传状态筛选。仅所有者可删除，只有已完成的文件可编辑。价格仅用于展示和筛选。
+- `src/api/files.js` 独立封装文件接口。运行 `node --test` 执行账号与文件工具测试。
+
 - 注册：`userId` + `password`，前端校验两次密码一致及字段规则
 - 登录：`userId` + `password`，JWT 保存在 `localStorage` 的 `six-degrees-token-v2`
 - 个人中心（`/profile`）：
@@ -46,6 +50,7 @@ npm run dev
 | --- | --- | --- |
 | `/login` | 登录 | 公开页面，已登录访问会跳转 `/profile` |
 | `/register` | 注册 | 公开页面，已登录访问会跳转 `/profile` |
+| `/files` | 文件中心 | 需登录，可在个人中心进入 |
 | `/profile` | 个人中心 | 需要登录，未登录访问会跳转 `/login` |
 | `/` | 重定向 | 重定向到 `/profile` |
 
@@ -63,6 +68,9 @@ location / {
 }
 
 location /api/ {
+    client_max_body_size 220m;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
     proxy_pass http://127.0.0.1:8080;
 }
 
@@ -70,6 +78,8 @@ location /uploads/ {
     proxy_pass http://127.0.0.1:8080;
 }
 ```
+
+仅头像使用 `/uploads` 公共目录。请保留 DELETE 请求的 JSON 请求体，不要将后端私有文件目录映射为静态资源。
 
 ## 目录结构
 
