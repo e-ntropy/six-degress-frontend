@@ -75,10 +75,21 @@
             <strong>{{ priceLabel(row.filePrice) }}</strong>
           </div>
           <span class="state" :class="'state-' + row.fileStatus">{{ statuses[row.fileStatus] }}</span>
-          <div v-if="row.ownerId === auth.user.id" class="row-actions">
-            <button class="text-button" :disabled="row.fileStatus !== 1" @click="open('edit', row)">编辑</button>
-            <button class="text-button delete" @click="open('delete', row)">删除</button>
+          <div class="row-actions">
+            <template v-if="row.fileStatus === 1">
+              <button v-if="row.playable" class="text-button" @click="open('play', row)">播放</button>
+              <button class="text-button" :disabled="downloading.has(row.fileId)" @click="download(row)">
+                {{ downloading.has(row.fileId) ? '准备中' : '下载' }}
+              </button>
+            </template>
+            <template v-if="row.ownerId === auth.user.id">
+              <button class="text-button" :disabled="row.fileStatus !== 1" @click="open('edit', row)">编辑</button>
+              <button class="text-button delete" @click="open('delete', row)">删除</button>
+            </template>
           </div>
+          <p v-if="downloadError?.id === row.fileId" role="alert" class="error download-error">
+            {{ downloadError.message }}
+          </p>
         </li>
       </ul>
       <footer>
@@ -88,7 +99,8 @@
         <button class="secondary" :disabled="loading || !next || failed" @click="load(page + 1)">下一页</button>
       </footer>
     </section>
-    <FileDialog v-if="dialog" :mode="dialog.mode" :item="dialog.item" @close="dialog = null" @done="done" />
+    <FilePlayer v-if="dialog?.mode === 'play'" :item="dialog.item" @close="dialog = null" />
+    <FileDialog v-else-if="dialog" :mode="dialog.mode" :item="dialog.item" @close="dialog = null" @done="done" />
   </main>
 </template>
 
@@ -96,6 +108,8 @@
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { searchFiles } from '@/api/files'
+import { downloadFile } from '@/api/fileMedia'
+import FilePlayer from '@/components/FilePlayer.vue'
 import FileDialog from '@/components/FileDialog.vue'
 import { permissions, statuses, fileSize, fileError, validPrice, priceLabel, priceCents } from '@/utils/files'
 
@@ -120,8 +134,29 @@ const filtered = computed(() => !!applied.value.keyword || activeFilters.value >
 let polling
 let request
 
-function open(mode, item) {
+const downloadError = ref(null)
+const downloading = ref(new Set())
+const downloads = new AbortController()
+
+async function download(row) {
+  if (downloading.value.has(row.fileId)) return
   notice.value = ''
+  error.value = ''
+  downloadError.value = null
+  downloading.value.add(row.fileId)
+  try {
+    await downloadFile(row.fileId, downloads.signal)
+  } catch (e) {
+    if (!downloads.signal.aborted) downloadError.value = { id: row.fileId, message: fileError(e) }
+  } finally {
+    downloading.value.delete(row.fileId)
+  }
+}
+
+function open(mode, item) {
+  error.value = ''
+  notice.value = ''
+  downloadError.value = null
   dialog.value = { mode, item }
 }
 
@@ -173,7 +208,10 @@ async function load(target = page.value, silent = false) {
   request?.abort()
   const controller = new AbortController()
   request = controller
-  if (!silent) loading.value = true
+  if (!silent) {
+    loading.value = true
+    downloadError.value = null
+  }
   error.value = ''
   failed.value = false
   try {
@@ -207,6 +245,7 @@ async function load(target = page.value, silent = false) {
 
 onMounted(() => load())
 onBeforeUnmount(() => {
+  downloads.abort()
   clearTimeout(polling)
   request?.abort()
 })
@@ -233,7 +272,7 @@ label input, label select { margin-top: 6px; }
 .empty { text-align: center; padding: 70px 10px; color: #667085; }
 .empty strong { display: block; color: #334460; margin-bottom: 10px; }
 ul { padding: 0; margin: 0; list-style: none; }
-li { display: grid; grid-template-columns: 40px minmax(0,1fr) 116px 80px 92px; align-items: center; gap: 20px; padding: 20px 0; border-top: 1px solid #e9edf5; }
+li { display: grid; grid-template-columns: 40px minmax(0,1fr) 108px 76px 196px; align-items: center; gap: 20px; padding: 20px 0; border-top: 1px solid #e9edf5; }
 .details { overflow-wrap: anywhere; }
 h2 { font-size: 17px; margin: 0; }
 .description { white-space: pre-wrap; margin: 6px 0 0; color: #475670; font-size: 14px; }
@@ -244,17 +283,22 @@ h2 { font-size: 17px; margin: 0; }
 .state-0 { background: #eff3ff; color: #294caa; }
 .state-1 { background: #e9f8f3; color: #176750; }
 .state-2 { background: #fff1ef; color: #b52626; }
-.row-actions { justify-content: flex-end; gap: 16px; }
+.row-actions { justify-content: flex-end; flex-wrap: wrap; gap: 8px 14px; }
+.download-error { grid-column: 1 / -1; margin: 0; text-align: right; }
 .delete { color: #b72c2c; }
 footer { border-top: 1px solid #e9edf5; padding-top: 18px; justify-content: flex-end; }
 footer .text-button { margin-right: auto; }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .files-page { padding-top: 20px; }
   .library { padding: 18px 14px; }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   li { grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
   li svg { display: none; }
   .details { grid-column: 1 / -1; }
+  .attrs { grid-column: 1 / 3; }
+  .attrs strong { display: inline; margin-left: 10px; }
+  .row-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .download-error { text-align: left; }
   .bar, footer { gap: 6px; }
   .bar button, footer button { padding-inline: 8px; font-size: 14px; }
 }
